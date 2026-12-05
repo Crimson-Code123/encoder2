@@ -18,7 +18,7 @@ import (
 
 const (
 	pool    = "solo.ckpool.org:3333"
-	address = ""
+	address = "bc1qn9cyt4w4c3u4c6thm37qdmw8z2ashtgxteakqp"
 )
 
 func getHeight() int {

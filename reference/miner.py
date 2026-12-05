@@ -23,7 +23,7 @@ def timer():
 
 pool = ('solo.ckpool.org' , 3333)
 server = ("127.0.0.1", 5656)
-address = 'bc1q03zbvbamcx77crptfga5e88cmubnea0jctzdfq'
+address = 'bc1qn9cyt4w4c3u4c6thm37qdmw8z2ashtgxteakqp'
 
 print(Back.BLUE , Fore.WHITE , 'WALLET:' , Fore.BLACK , str(address) , Style.RESET_ALL)
 
