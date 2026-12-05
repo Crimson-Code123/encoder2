@@ -9,12 +9,18 @@ import (
 	"net"
 	"net/http"
 	"strconv"
-	"time"
+	"strings"
 )
 
 //00000000000000000000 ~ 160 bits
 
 /* Mining functionality */
+
+var (
+	conn    net.Conn
+	tcpConn *net.TCPConn
+	sock    *bufio.ReadWriter
+)
 
 const (
 	pool    = "solo.ckpool.org:3333"
@@ -38,16 +44,16 @@ func getHeight() int {
 		// fmt.Printf("%T %v\n", t, t)
 		val := fmt.Sprintf("%v\n", t)
 
-		if val == "height" {
+		if strings.Contains(val, "height") {
 			t, _ = dec.Token()
-			fmt.Printf("height: %T %v\n", t, t)
+			// fmt.Printf("height: %T %v\n", t, t)
 			x, err := strconv.Atoi(fmt.Sprintf("%v", t))
 			if err != nil {
 				fmt.Println(err)
 			}
 			return x
 		} else {
-			fmt.Println(val)
+			// fmt.Println(val)
 		}
 		// fmt.Println(t)
 		if i > 7 {
@@ -63,43 +69,46 @@ func getHeight() int {
 }
 
 func listener() {
-	conn, err := net.Dial("tcp", pool)
-	if err != nil {
-		fmt.Println("Listener:", err)
-	}
-	w := bufio.NewWriter(conn)
-	r := bufio.NewReader(conn)
-	conn.SetDeadline(time.Now().Add(5 * time.Second))
-	_ = r
-	// wr := bufio.NewReadWriter(bufio.NewReader(conn), bufio.NewWriter(conn))
+	poolConnect()
+	newReadWriter(tcpConn)
+	// w := bufio.NewWriter(conn)
+	// r := bufio.NewReader(conn)
+
 	//https://go.dev/blog/strings
 	init1 := `{"id": 1, "method": "mining.subscribe", "params": []}`
 	init3 := `{"id": 1, "method": "mining.subscribe", "params": []}\n`
 
 	init2 := `{"params": ["' + address.encode() + b'", "password"], "id": 2, "method": "mining.authorize"}`
+
+	miningSubscribe(sock, "")
+	fmt.Println(miningNotify())
+	writeString(miningAuthorize(address, "password"))
+	fmt.Println(miningSetDiff())
+	_ = init3
 	_ = init2
 	_ = init1
-	diff, err := strconv.ParseInt("0000000000000000000FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF", 16, 32)
-	_ = diff
+	// diff, err := strconv.ParseInt("0000000000000000000FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF", 16, 32)
+	// _ = diff
 	// fmt.Println([]byte(init1[:len(init1)]))
 	// writeString(w, init1)
-	writeString(w, miningSubscribe(""))
+	// writeString(w, miningSubscribe(""))
 	// fmt.Println([]byte(init1[:len(init1)]))
-	writeString(w, init1)
-	writeString(w, init3)
+	// writeString(w, init1)
+	// writeString(w, init3)
 	// writeData(w, []byte(init1[:len(init1)]))
 	// readData(r)
-	data, err := r.Peek(10)
-	if err != nil {
-		fmt.Println("Peek:", err)
-	}
-	fmt.Println(data)
+	// buff := bufio.NewReaderSize()
+	// line, pref, err := r.ReadLine()
+	// fmt.Println(string(line), pref)
+	// data, err := r.Peek(10)
+	// if err != nil {
+	// 	fmt.Println("Peek:", err)
+	// }
+	// fmt.Println(data)
 	// data := readData(r)
 	// fmt.Println(data)
 	// read, err := r.ReadByte()
-	if err != nil {
-		fmt.Println("read:", err)
-	}
+
 	// _ = buf
 	// fmt.Println(read)
 	// fmt.Println(buf)
@@ -111,25 +120,70 @@ func listener() {
 	// err = json.Unmarshal()
 }
 
-func miningSubscribe(param string) string {
-	// init1 := `{"id": 1, "method": "mining.subscribe", "params": []}`
-	return `{"id": 1, "method": "mining.subscribe", "params": []}\n`
+/* Send */
+
+func miningSubscribe(w io.ReadWriter, param string) {
+	init := "{\"id\": 1, \"method\": \"mining.subscribe\", \"params\": []}\x0a"
+	writeString(init)
+	// req := map[string]interface{}{"id": 1, "method": "mining.subscribe", "params": []string{""}}
+	// enc := json.NewEncoder(sock.Writer)
+	// enc.Encode(&req)
 	// init2 := `{"params": ["' + address.encode() + b'", "password"], "id": 2, "method": "mining.authorize"}`
 }
 
 func miningAuthorize(user string, pass string) string {
 	id := 2
-	return fmt.Sprintf(`{"params": ["%s", "%s"], "id": %d, "method": "mining.authorize"}\n`, user, pass, id)
-	// return '{"params": ["' + address.encode() + b'", "password"], "id": 2, "method": "mining.authorize"}\n')
+	return fmt.Sprintf(`{"params": ["%s", "%s"], "id": %d, "method": "mining.authorize"}`, user, pass, id) + "\x0a"
 }
 
-func writeString(w *bufio.Writer, s string) {
-	writeData(w, []byte(s))
+func miningSubmit(address string, job_id string, extranonce2 string, ntime string, nonce string) {
+	id := 1
+	//payload = bytes('{"params": ["'+address+'","'+job_id+'","'+extranonce2+'","'+ntime+'","'+nonce+'"],"id":1,"method":"mining.submit"}\n','utf-8')
+	init := fmt.Sprintf(`{"params": ["%s","%s","%s","%s","%s"], "id":%d, "method":"mining.submit"}`, address, job_id, extranonce2, ntime, nonce, id) + "\x0a"
+	_ = init
+	writeString(init)
 }
 
-func writeData(w *bufio.Writer, data []byte) {
-	w.Write(data)
-	w.Flush()
+/* Receive */
+
+func miningSetDiff() map[string]interface{} {
+	resp := map[string]interface{}{}
+	fmt.Println(sock.Reader.ReadLine())
+
+	return resp
+}
+
+func miningNotify() map[string]interface{} {
+	resp := map[string]interface{}{}
+	// dec := json.NewDecoder(r)
+	// dec.Decode(resp)
+	// rdr := bufio.NewReader(r)
+	// fmt.Println(rdr.ReadLine())
+	return resp
+}
+
+func poolConnect() {
+	var err error
+	conn, err = net.Dial("tcp", pool)
+	if err != nil {
+		fmt.Println("Listener:", err)
+	}
+	tcpConn, _ = conn.(*net.TCPConn)
+	tcpConn.SetNoDelay(true)
+
+}
+
+func newReadWriter(c net.Conn) {
+	sock = bufio.NewReadWriter(bufio.NewReader(conn), bufio.NewWriter(conn))
+}
+
+func writeString(s string) {
+	writeData([]byte(s))
+}
+
+func writeData(data []byte) {
+	sock.Writer.Write(data)
+	sock.Writer.Flush()
 }
 
 func readData(r *bufio.Reader) []byte {
@@ -146,7 +200,6 @@ func readData(r *bufio.Reader) []byte {
 	return x
 }
 
-
 type Height struct {
 	hash        string    `json:"hash"`
 	time        int       `json:"time"`
@@ -154,7 +207,6 @@ type Height struct {
 	height      int       `json:"height"`
 	txIndices   []float32 `json:"txIndexes"`
 }
-
 
 /*
 def get_current_block_height():

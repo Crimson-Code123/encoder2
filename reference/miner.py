@@ -14,6 +14,22 @@ from colorama import Back , Fore , Style
 import contextvars as ctx
 # import context as ctx
 
+job_id = None
+nbits = None
+coinb1 = None
+coinb2 = None
+extranonce1 = None
+extranonce2 = None
+nHeightDiff = None
+prevHash = None
+updatePrevHash = None
+version = None
+ntime = None
+clean_jobs = None
+# merkle_root = None
+merkle_branch = None
+extranonce2_size = None
+
 
 sock = None
 
@@ -42,60 +58,63 @@ def get_current_block_height():
 	return int(r.json()['height'])
 
 def bitcoin_miner(t , restarted = False):
+	global nHeightDiff
 	if restarted:
 		logg('\n[*] Bitcoin Miner restarted')
 		print(Fore.MAGENTA , '[' , timer() , ']' , Fore.YELLOW , 'Programmer = Mmdrza.Com')
 		print(Fore.MAGENTA , '[' , timer() , ']' , Fore.BLUE , '[*] Bitcoin Miner Restarted')
 		time.sleep(5)
 	
-	target = (ctx.nbits[2:] + '00' * (int(ctx.nbits[:2], 16) - 3)).zfill(64)
+	target = (nbits[2:] + '00' * (int(nbits[:2], 16) - 3)).zfill(64)
 	randInt = random.randint(0, 2**32-1)
-	extranonce2 = hex(randInt)[2:].zfill(2 * ctx.extranonce2_size)
-	print(extranonce2)
+	extranonce2 = hex(randInt)[2:].zfill(2 * extranonce2_size)
+	# print(extranonce2)
 	
-	coinbase = ctx.coinb1 + ctx.extranonce1 + extranonce2 + ctx.coinb2
+	coinbase = coinb1 + extranonce1 + extranonce2 + coinb2
 	coinbase_hash_bin = hashlib.sha256(hashlib.sha256(binascii.unhexlify(coinbase)).digest()).digest()
 	merkle_root = coinbase_hash_bin
-	for h in ctx.merkle_branch:
+	for h in merkle_branch:
 		merkle_root = hashlib.sha256(hashlib.sha256(merkle_root + binascii.unhexlify(h)).digest()).digest()
 	merkle_root = binascii.hexlify(merkle_root).decode()
 	merkle_root = ''.join([merkle_root[i] + merkle_root[i + 1] for i in range(0 , len(merkle_root) , 2)][: :-1])
 	work_on = get_current_block_height()
-	ctx.nHeightDiff[work_on + 1] = 0
+	# nHeightDiff[work_on + 1] = 0
 	#000000000000000000013f3344a94d3383c4b97f92d51dd283514a58a035b21f
 	_diff = int("0000000000000000000FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF" , 16)
 	
 	logg('[*] Working to solve block with height {}'.format(work_on + 1))
 	print(Fore.MAGENTA, '[', timer(), ']', Fore.YELLOW, '[*] Working to solve block with ', Fore.RED, 'height {}'.format(work_on + 1))
 	while True:
-		t.check_self_shutdown()
-		if t.exit:
-			break
-		if ctx.prevhash != ctx.updatedPrevHash:
-			logg('[*] New block {} detected on network '.format(ctx.prevhash))
-			print(Fore.YELLOW, '[', timer(), ']', Fore.MAGENTA, '[*] New block {} detected on', Fore.BLUE, ' network '.format(ctx.prevhash))
-			logg('[*] Best difficulty will trying to solve block {} was {}'.format(work_on + 1 , ctx.nHeightDiff[work_on + 1]))
-			print(Fore.MAGENTA, '[', timer(), ']', Fore.GREEN, '[*] Best difficulty will trying to solve block', Fore.WHITE, '{}', Fore.BLUE, 'was {}'.format(work_on + 1, ctx.nHeightDiff[work_on + 1]))
-			ctx.updatedPrevHash = ctx.prevhash
-			bitcoin_miner(t , restarted = True)
-			print(Back.YELLOW , Fore.MAGENTA , '[' , timer() , ']' , Fore.BLUE , 'Bitcoin Miner Restart Now...' , Style.RESET_ALL)
-			continue
+		# t.check_self_shutdown()
+		# if t.exit:
+		# 	break
+		# if ctx.prevhash != ctx.updatedPrevHash:
+		# 	logg('[*] New block {} detected on network '.format(ctx.prevhash))
+		# 	print(Fore.YELLOW, '[', timer(), ']', Fore.MAGENTA, '[*] New block {} detected on', Fore.BLUE, ' network '.format(ctx.prevhash))
+		# 	logg('[*] Best difficulty will trying to solve block {} was {}'.format(work_on + 1 , nHeightDiff[work_on + 1]))
+		# 	print(Fore.MAGENTA, '[', timer(), ']', Fore.GREEN, '[*] Best difficulty will trying to solve block', Fore.WHITE, '{}', Fore.BLUE, 'was {}'.format(work_on + 1, ctx.nHeightDiff[work_on + 1]))
+		# 	ctx.updatedPrevHash = ctx.prevhash
+		# 	bitcoin_miner(t , restarted = True)
+		# 	print(Back.YELLOW , Fore.MAGENTA , '[' , timer() , ']' , Fore.BLUE , 'Bitcoin Miner Restart Now...' , Style.RESET_ALL)
+		# 	continue
 	
 		nonce = hex(random.randint(0 , 2 ** 32 - 1))[2 :].zfill(8)  # nNonce   #hex(int(nonce,16)+1)[2:]
-		blockheader = ctx.version + ctx.prevhash + merkle_root + ctx.ntime + ctx.nbits + nonce + '000000800000000000000000000000000000000000000000000000000000000000000000000000000000000080020000'
-		print(blockheader)
-		send_data(blockheader)
+		blockheader = version + prevHash + merkle_root + ntime + nbits + nonce + '000000800000000000000000000000000000000000000000000000000000000000000000000000000000000080020000'
+		# print(blockheader)
+		# send_data(blockheader)
 		hash = hashlib.sha256(hashlib.sha256(binascii.unhexlify(blockheader)).digest()).digest()
 	
 		hash = binascii.hexlify(hash).decode()
-		if hash.startswith('0000000000000000000'):
+		# print("Hash:", hash)
+		# if hash.startswith('0000000000000000000'):
+		if hash.startswith('0000000'):
 			logg('[*] New hash: {} for block {}'.format(hash , work_on + 1))
 			# print(Fore.MAGENTA, '[', timer() , ']', Fore.YELLOW, '[*] New hash:', Fore.WHITE, '{} for block', Fore.WHITE, {}'.format(hash , work_on + 1)
 			print(Fore.MAGENTA, '[', timer(), ']', Fore.BLUE, 'Hash:', str(hash))
 		this_hash = int(hash , 16)
 		difficulty = _diff / this_hash
-		if ctx.nHeightDiff[work_on + 1] < difficulty:
-			ctx.nHeightDiff[work_on + 1] = difficulty
+		# if nHeightDiff[work_on + 1] < difficulty:
+			# nHeightDiff[work_on + 1] = difficulty
 		if hash < target:
 			logg('[*] Block {} solved.'.format(work_on + 1))
 			print(Fore.MAGENTA , '[' , timer() , ']' , Fore.YELLOW , '[*] Block {} solved.'.format(work_on + 1))
@@ -104,7 +123,7 @@ def bitcoin_miner(t , restarted = False):
 			print(Fore.MAGENTA , '[' , timer() , ']' , Fore.YELLOW , '[*] Block hash: {}'.format(hash))
 			logg('[*] Blockheader: {}'.format(blockheader))
 			print(Fore.YELLOW , '[*] Blockheader: {}'.format(blockheader))
-			payload = bytes('{"params": ["'+address+'","'+ctx.job_id+'","'+ctx.extranonce2+'","'+ctx.ntime+'","'+nonce+'"],"id":1,"method":"mining.submit"}\n','utf-8')
+			payload = bytes('{"params": ["'+address+'","'+job_id+'","'+extranonce2+'","'+ntime+'","'+nonce+'"],"id":1,"method":"mining.submit"}\n','utf-8')
 			logg('[*] Payload:{}'.format(payload))
 			print(Fore.MAGENTA, '[' , timer() , ']' , Fore.BLUE , '[*] Payload:' , Fore.GREEN , ' {}'.format(payload))
 			sock.sendall(payload)
@@ -114,32 +133,57 @@ def bitcoin_miner(t , restarted = False):
 			return True
 
 def block_listener(t):
+	global extranonce1, extranonce2_size
+	global job_id, prevHash, coinb1, coinb2, merkle_branch, version, nbits, ntime, clean_jobs
 	sock = socket.socket(socket.AF_INET , socket.SOCK_STREAM)
 	sock.connect(pool)
+	# 
 	sock.sendall(b'{"id": 1, "method": "mining.subscribe", "params": []}\n')
 	lines = sock.recv(1024).decode().split('\n')
 	response = json.loads(lines[0])
 	print(response)
-	ctx.sub_details, ctx.extranonce1, ctx.extranonce2_size = response['result']
-	print(ctx.sub_details, ctx.extranonce1, ctx.extranonce2_size)
+	# ctx.sub_details, extranonce1, ctx.extranonce2_size = response['result']
+	extranonce1 = response['result'][1]
+	extranonce2_size = response['result'][2]
+	print("Extranonce1:", extranonce1)
+	# 
 	sock.sendall(b'{"params": ["' + address.encode() + b'", "password"], "id": 2, "method": "mining.authorize"}\n')
 	response = b''
 	while response.count(b'\n') < 4 and not (b'mining.notify' in response):
 		response += sock.recv(1024)
-		print(response)
+		print("Response: ", response)
 	responses = [json.loads(res) for res in response.decode().split('\n') if len(res.strip()) > 0 and 'mining.notify' in res]
-	print(responses)
-	ctx.job_id , ctx.prevhash , ctx.coinb1 , ctx.coinb2 , ctx.merkle_branch , ctx.version , ctx.nbits , ctx.ntime , ctx.clean_jobs = responses[0]['params']
-	ctx.updatedPrevHash = ctx.prevhash
-	while True:
-		t.check_self_shutdown()
-		if t.exit:
-			break
-		response = b''
-		while response.count(b'\n') < 4 and not (b'mining.notify' in response) : response += sock.recv(1024)
-		responses = [json.loads(res) for res in response.decode().split('\n') if len(res.strip()) > 0 and 'mining.notify' in res]
-		if responses[0]['params'][1] != ctx.prevhash:
-			ctx.job_id , ctx.prevhash , ctx.coinb1 , ctx.coinb2 , ctx.merkle_branch , ctx.version , ctx.nbits , ctx.ntime , ctx.clean_jobs = responses[0]['params']
+	print("Responses: ", responses)
+	print("Responses:[0]", responses[0])
+	print("Responses:[0]param", responses[0]["params"])
+	job_id = responses[0]["params"][0]
+	prevHash = responses[0]["params"][1]
+	coinb1 = responses[0]["params"][2]
+	coinb2 = responses[0]["params"][3]
+	merkle_branch = responses[0]["params"][4]
+	version = responses[0]["params"][5]
+	nbits = responses[0]["params"][6]
+	ntime = responses[0]["params"][7]
+	clean_jobs = responses[0]["params"][8]
+	# ctx.job_id , ctx.prevhash , ctx.coinb1 , ctx.coinb2 , ctx.merkle_branch , ctx.version , ctx.nbits , ctx.ntime , ctx.clean_jobs = responses[0]['params']
+	# ctx.updatedPrevHash = ctx.prevhash
+	print("Job:", job_id)
+	print("prev:", prevHash)
+	print("coin1:", coinb1)
+	print("coin2:", coinb2)
+	print("merkle:", merkle_branch)
+	print("ver:", version)
+	print("n:", nbits)
+	print("n:", ntime)
+	# while True:
+	# 	# t.check_self_shutdown()
+	# 	# if t.exit:
+	# 	# 	break
+	# 	response = b''
+	# 	while response.count(b'\n') < 4 and not (b'mining.notify' in response) : response += sock.recv(1024)
+	# 	responses = [json.loads(res) for res in response.decode().split('\n') if len(res.strip()) > 0 and 'mining.notify' in res]
+	# 	if responses[0]['params'][1] != ctx.prevhash:
+	# 		ctx.job_id , ctx.prevhash , ctx.coinb1 , ctx.coinb2 , ctx.merkle_branch , ctx.version , ctx.nbits , ctx.ntime , ctx.clean_jobs = responses[0]['params']
 
 def StartMining():
 	subscribe_t = NewSubscribeThread(None)
@@ -147,14 +191,18 @@ def StartMining():
 	logg("[*] Subscribe thread started.")
 	print(Fore.MAGENTA , "[" , timer() , "]" , Fore.GREEN , "[*] Subscribe thread started.")
 	time.sleep(4)
-	miner_t = CoinMinerThread(None)
-	miner_t.start()
+	# miner_t = CoinMinerThread(None)
+	# miner_t.start()
+	bitcoin_miner(None, False)
 	logg("[*] Bitcoin Miner Thread Started")
-	print(Fore.MAGENTA, "[", timer(), "]", Fore.GREEN, "[*] Thread Started")
+	print(Fore.MAGENTA, "[", timer(), "]", Fore.GREEN, "[*] BTC Miner Thread Started")
+	while True:
+		time.sleep(4)
 	print(Fore.BLUE, '--------------~~(' , Fore.YELLOW , '' , Fore.BLUE , ' )~~--------------')
 
 def check_for_shutdown(t):
 	n = t.n
+	return
 	if ctx.fShutdown:
 		if n != -1 :
 			ctx.listfThreadRunning[n] = False
@@ -177,6 +225,7 @@ class ExitedThread(threading.Thread):
 		pass
 
 	def thread_handler(self , arg , n):
+		return
 		while True:
 			check_for_shutdown(self)
 			if self.exit:
