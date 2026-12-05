@@ -27,13 +27,20 @@ func main() {
 	// Sum256([]byte(e))
 	// fmt.Println(sha256sum(e))
 	// return
-	var x string
-	if !debug && mixer1 {
-		fmt.Scanln("%s", x)
-		initHash(x, 2)
-	} else {
-		initHash(r, 2)
-	}
+
+	fmt.Println(getHeight())
+	
+	
+	// var x string
+	// if !debug && mixer1 {
+	// 	fmt.Scanln("%s", x)
+	// 	initHash(x, 2)
+	// } else {
+	// 	initHash(r, 2)
+	// }
+	
+	
+	
 	// listener()
 	// e := stringToBitVec(sha256sum(("123")))
 	// fmt.Println(e)

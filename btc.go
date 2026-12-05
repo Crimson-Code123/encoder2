@@ -2,10 +2,13 @@ package main
 
 import (
 	"bufio"
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
+	"strconv"
 	"time"
 )
 
@@ -23,13 +26,40 @@ func getHeight() int {
 	if err != nil {
 		fmt.Println("http:", err)
 	}
-	_ = resp
-	// fmt.Println(resp.Body.Read())
+	defer resp.Body.Close()
+	data, _ := io.ReadAll(resp.Body)
+	_ = data
+	// fmt.Println(string(data))
+	h := new(Height)
+	dec := json.NewDecoder(bytes.NewReader(data))
+	for i := 0; dec.More(); i++ {
+		t, err := dec.Token()
+		_ = err
+		// fmt.Printf("%T %v\n", t, t)
+		val := fmt.Sprintf("%v\n", t)
+
+		if val == "height" {
+			t, _ = dec.Token()
+			fmt.Printf("height: %T %v\n", t, t)
+			x, err := strconv.Atoi(fmt.Sprintf("%v", t))
+			if err != nil {
+				fmt.Println(err)
+			}
+			return x
+		} else {
+			fmt.Println(val)
+		}
+		// fmt.Println(t)
+		if i > 7 {
+			break
+		}
+	}
+	err = json.NewDecoder(bytes.NewReader(data)).Decode(h)
+	if err != nil {
+		fmt.Println(err)
+	}
+	fmt.Println(h.hash)
 	return 0
-}
-
-func miner() {
-
 }
 
 func listener() {
@@ -49,6 +79,11 @@ func listener() {
 	init2 := `{"params": ["' + address.encode() + b'", "password"], "id": 2, "method": "mining.authorize"}`
 	_ = init2
 	_ = init1
+	diff, err := strconv.ParseInt("0000000000000000000FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF", 16, 32)
+	_ = diff
+	// fmt.Println([]byte(init1[:len(init1)]))
+	// writeString(w, init1)
+	writeString(w, miningSubscribe(""))
 	// fmt.Println([]byte(init1[:len(init1)]))
 	writeString(w, init1)
 	writeString(w, init3)
@@ -76,6 +111,18 @@ func listener() {
 	// err = json.Unmarshal()
 }
 
+func miningSubscribe(param string) string {
+	// init1 := `{"id": 1, "method": "mining.subscribe", "params": []}`
+	return `{"id": 1, "method": "mining.subscribe", "params": []}\n`
+	// init2 := `{"params": ["' + address.encode() + b'", "password"], "id": 2, "method": "mining.authorize"}`
+}
+
+func miningAuthorize(user string, pass string) string {
+	id := 2
+	return fmt.Sprintf(`{"params": ["%s", "%s"], "id": %d, "method": "mining.authorize"}\n`, user, pass, id)
+	// return '{"params": ["' + address.encode() + b'", "password"], "id": 2, "method": "mining.authorize"}\n')
+}
+
 func writeString(w *bufio.Writer, s string) {
 	writeData(w, []byte(s))
 }
@@ -98,6 +145,16 @@ func readData(r *bufio.Reader) []byte {
 	fmt.Println(buf)
 	return x
 }
+
+
+type Height struct {
+	hash        string    `json:"hash"`
+	time        int       `json:"time"`
+	block_index int       `json:"block_index"`
+	height      int       `json:"height"`
+	txIndices   []float32 `json:"txIndexes"`
+}
+
 
 /*
 def get_current_block_height():
