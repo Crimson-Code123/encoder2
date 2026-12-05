@@ -27,8 +27,8 @@ func main() {
 	// Sum256([]byte(e))
 	// fmt.Println(sha256sum(e))
 	// return
-
-	fmt.Println(getHeight())
+	// getHeight()
+	// fmt.Println()
 	listener()
 	
 	// var x string

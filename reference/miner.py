@@ -107,7 +107,7 @@ def bitcoin_miner(t , restarted = False):
 		hash = binascii.hexlify(hash).decode()
 		# print("Hash:", hash)
 		# if hash.startswith('0000000000000000000'):
-		if hash.startswith('0000000'):
+		if hash.startswith('00000000'):
 			logg('[*] New hash: {} for block {}'.format(hash , work_on + 1))
 			# print(Fore.MAGENTA, '[', timer() , ']', Fore.YELLOW, '[*] New hash:', Fore.WHITE, '{} for block', Fore.WHITE, {}'.format(hash , work_on + 1)
 			print(Fore.MAGENTA, '[', timer(), ']', Fore.BLUE, 'Hash:', str(hash))
