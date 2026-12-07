@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"math/rand"
 	"net"
 	"net/http"
 	"reflect"
@@ -36,6 +35,7 @@ var (
 	nbits           string
 	ntime           string
 	clean_jobs      bool
+	setDifficulty   int
 	extranonce1     string
 	extranonce2Size int
 )
@@ -61,7 +61,6 @@ func getHeight() int {
 		_ = err
 		// fmt.Printf("%T %v\n", t, t)
 		val := fmt.Sprintf("%v\n", t)
-
 		if strings.Contains(val, "height") {
 			t, _ = dec.Token()
 			// fmt.Printf("height: %T %v\n", t, t)
@@ -88,18 +87,20 @@ func getHeight() int {
 
 func parseJSON(m map[string]any) {
 	for k, v := range m {
-		fmt.Println(k, v)
+		_ = v
+		// fmt.Println(k, v)
 		if k == "result" {
 			i := m[k]
 			z := reflect.ValueOf(i)
 			v1, v2, v3 := z.Index(0), z.Index(1), z.Index(2)
-			fmt.Println(z.Len(), v1, v2, v3)
+			_ = v1
+			// fmt.Println(z.Len(), v1, v2, v3)
 			x := v2.Interface().(string)
 			y := v3.Interface().(float64)
 			extranonce1 = x
 			extranonce2Size = int(y)
-			fmt.Println(extranonce1, extranonce2Size)
-			fmt.Println(z)
+			// fmt.Println(extranonce1, extranonce2Size)
+			// fmt.Println(z)
 		}
 	}
 }
@@ -110,44 +111,115 @@ func startMining() {
 
 func setupRoot() {
 	// target :=
-	randInt := rand.Uint32()
-	hex := strconv.FormatInt(int64(randInt), 16)
-	fmt.Println(strconv.ParseInt("1701f0a3", 16, 32))
-	fmt.Println(hex)
+	// randInt := rand.Uint32()
+	// hex := strconv.FormatInt(int64(randInt), 16)
+	// fmt.Println(strconv.ParseInt("1701f0a3", 16, 32))
+	// fmt.Println(hex)
 
 }
 
+/*  */
 func listener() {
 	poolConnect()
 	newReadWriter(tcpConn)
 	//https://go.dev/blog/strings
 	miningSubscribe()
 	result := readJSON()
-	_ = result
-	fmt.Println(result, len(result))
+	// fmt.Println(result, len(result))
 	parseJSON(result)
-	return
-	// parseJSON(result)
 	startMining()
-	// fmt.Println(result)
-	// fmt.Println(readJSON())
 	miningAuthorize(address, "password")
-	// fmt.Println(readJSON())
-	// fmt.Println(readJSON())
+	go listenerLoop()
+	for {
+		time.Sleep(time.Second * 5)
+		miningSubmit(address, job_id, "00000000045ffda8", ntime, "7aa56eff")
+		
+	}
+}
+
+func listenerLoop() {
 	var m map[string]any
 	for {
-		time.Sleep(time.Second * 1)
+		time.Sleep(time.Second * 2)
 		m = readJSON()
-		// fmt.Println(m["method"])
+		// fmt.Println(m)
 		switch m["method"] {
 		case "mining.notify":
 			updateParams(m)
 		case "mining.set_difficulty":
-			// fmt.Println(m)
+			x := reflect.ValueOf(m["params"])
+			f := int(x.Index(0).Interface().(float64))
+			setDifficulty = f
 		default:
-			// fmt.Println(m)
-		}
+			l := len(m)
+			switch int(m["id"].(float64)) {
+			case 1: //error
+				fmt.Println(1)
+			case 2: //no error
+				fmt.Println(2)
+			default:
+				fmt.Println(m, m["id"])
+			}
+			//
+			if l == 3 {
+				if m["error"] != nil {
+					fmt.Println("Error:", m, l)
+				} else {
 
+				}
+			} else {
+				fmt.Println("Unkown response:", m)
+			}
+		}
+	}
+}
+
+/* Update the main working variables */
+func updateParams(j map[string]any) {
+	// x := j["params"]
+	// fmt.Println("params->", x)
+	for k, v := range j {
+		switch k {
+		case "params":
+			i := j[k]
+			z := reflect.ValueOf(i)
+			v1, v2, v3, v4, v5, v6, v7, v8, v9 := z.Index(0), z.Index(1), z.Index(2), z.Index(3), z.Index(4), z.Index(5), z.Index(6), z.Index(7), z.Index(8)
+			// fmt.Println(z.Len(), v1, v2, v3, v4, v5, v6, v7, v8, v9)
+			p := prevHash
+			check := v2.Interface().(string)
+			if p != check { //new value, update everything
+				job_id = v1.Interface().(string)
+				prevHash = v2.Interface().(string)
+				coinb1 = v3.Interface().(string)
+				coinb2 = v4.Interface().(string)
+				// merkle_branch = v5.Interface().([]string)
+				e5 := v5.Elem()
+				for f := 0; f < e5.Len(); f++ {
+					r := e5.Index(f)
+					l := r.Interface().(string)
+					merkle_branch = append(merkle_branch, l)
+				}
+				// fmt.Println(e5.Len(), e5.Index(0), e5.Index(1))
+				version = v6.Interface().(string)
+				nbits = v7.Interface().(string)
+				ntime = v8.Interface().(string)
+				clean_jobs = v9.Interface().(bool)
+			}
+		case "id":
+			if v != nil {
+				fmt.Println(v)
+			}
+		case "method":
+			// fmt.Println(v)
+		default:
+			fmt.Println("updateParams:", k, v)
+		}
+		// switch j[k].(type) {
+		// case []interface{}:
+		// case string:
+		// default:
+		// 	fmt.Println("Default:")
+		// }
 	}
 }
 
@@ -233,34 +305,18 @@ func readJSON() map[string]any {
 	return resp
 }
 
-func updateParams(j map[string]any) {
-	x := j["params"]
-	fmt.Println("params->", x)
-	for k, v := range j {
-		fmt.Println(k, v)
-		fmt.Println("V: ", j[k])
-		fmt.Println(reflect.TypeOf(j[k]))
-
-		// switch j[k].(type) {
-		// case []interface{}:
-		// case string:
-		// default:
-		// 	fmt.Println("Default:")
-		// }
-	}
-}
-
 func readData(r *bufio.Reader) []byte {
 	var err error
 	b, err := io.ReadAll(r)
-	fmt.Println(b, err)
+	_ = b
+	// fmt.Println(b, err)
 	x := make([]byte, 0)
 	buf := make([]byte, 512)
 	_, err = r.Read(buf)
 	if err != nil {
 		fmt.Println(err)
 	}
-	fmt.Println(buf)
+	// fmt.Println(buf)
 	return x
 }
 
@@ -277,5 +333,21 @@ type Height struct {
 
 /*
 b'{"result":false,"error":"Empty workername parameter","id":2}\n'
+
+Target: 00000000000000000001f0a30000000000000000000000000000000000000000 | 
+Extranonce2: 00000000045ffda8 | 
+Coinbase: 01000000010000000000000000000000000000000000000000000000000000000000000000ffffffff3703ecf00e000443f9166b04d6ac99030ccac2656c00000000045ffda80a636b706f6f6c1375772f736f6c6f2e636b706f6f6c2e6f72672ffffffffe030763b41200000000160014997045d5d5c4795c6977dc7c06edc712bb0bad06e0b861000000000016001451ed61d2f6aa260cc72cdf743e4e436a82c010270000000000000000266a24aa21a9ed1ed3fb71a9c53c12f6df0435e90995101dd520e84ec862b8a53b91f1231d668eebf00e00 | 
+Merkle: 4e98b94eb87e426bb868e212e2f4742d4099771f36e1a14c562db3b8fac070b7 | 
+Nonce: 7aa56eff | 
+Blockheader: 20000000423e8aa71df6c073ac3d1d407d6ca8a6fb5d73c0000083e500000000000000004e98b94eb87e426bb868e212e2f4742d4099771f36e1a14c562db3b8fac070b76b16f9431701f0a37aa56eff000000800000000000000000000000000000000000000000000000000000000000000000000000000000000080020000
+
+Target: 00000000000000000001f0a30000000000000000000000000000000000000000 | 
+Extranonce2: 00000000baebca4a | 
+Coinbase: 01000000010000000000000000000000000000000000000000000000000000000000000000ffffffff3703ecf00e000461f9166b04f6708b030cdeca656c00000000baebca4a0a636b706f6f6c1375772f736f6c6f2e636b706f6f6c2e6f72672ffffffffe037d0fb61200000000160014997045d5d5c4795c6977dc7c06edc712bb0bad069fc161000000000016001451ed61d2f6aa260cc72cdf743e4e436a82c010270000000000000000266a24aa21a9ed628883d1316603b0a65bd774bc2ba9aecce071596b4de12f932c936759e71133ebf00e00 | 
+Merkle: 85f79973b32218cd187a945949cf520d179c86f8a2c34b7e5a24ab03fcd43eed | 
+Nonce: 5125c068 | 
+Blockheader: 20000000423e8aa71df6c073ac3d1d407d6ca8a6fb5d73c0000083e5000000000000000085f79973b32218cd187a945949cf520d179c86f8a2c34b7e5a24ab03fcd43eed6b16f9611701f0a35125c068000000800000000000000000000000000000000000000000000000000000000000000000000000000000000080020000
+
+
 
 */

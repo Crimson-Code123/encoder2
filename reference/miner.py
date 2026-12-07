@@ -76,6 +76,12 @@ def bitcoin_miner(t , restarted = False):
 	merkle_root = binascii.hexlify(merkle_root).decode()
 	merkle_root = ''.join([merkle_root[i] + merkle_root[i + 1] for i in range(0 , len(merkle_root) , 2)][: :-1])
 	work_on = get_current_block_height()
+
+	nonce = hex(random.randint(0 , 2 ** 32 - 1))[2 :].zfill(8)
+	blockheader = version + prevHash + merkle_root + ntime + nbits + nonce + '000000800000000000000000000000000000000000000000000000000000000000000000000000000000000080020000'
+
+	print("Target: {0} | Extranonce2: {1} | Coinbase: {2} | Merkle: {3} | Nonce: {4} | Blockheader: {5}".format(target, extranonce2, coinbase, merkle_root, nonce, blockheader))
+
 	# nHeightDiff[work_on + 1] = 0
 	#000000000000000000013f3344a94d3383c4b97f92d51dd283514a58a035b21f
 	_diff = int("0000000000000000000FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF" , 16)
@@ -97,7 +103,9 @@ def bitcoin_miner(t , restarted = False):
 		# 	continue
 	
 		nonce = hex(random.randint(0 , 2 ** 32 - 1))[2 :].zfill(8)  # nNonce   #hex(int(nonce,16)+1)[2:]
+		# print("Nonce: {0}".format(nonce))
 		blockheader = version + prevHash + merkle_root + ntime + nbits + nonce + '000000800000000000000000000000000000000000000000000000000000000000000000000000000000000080020000'
+		# print("Blockheader: {0}".format(blockheader))
 		# print(blockheader)
 		# send_data(blockheader)
 		hash = hashlib.sha256(hashlib.sha256(binascii.unhexlify(blockheader)).digest()).digest()
@@ -165,14 +173,16 @@ def block_listener(t):
 	clean_jobs = responses[0]["params"][8]
 	# ctx.job_id , ctx.prevhash , ctx.coinb1 , ctx.coinb2 , ctx.merkle_branch , ctx.version , ctx.nbits , ctx.ntime , ctx.clean_jobs = responses[0]['params']
 	# ctx.updatedPrevHash = ctx.prevhash
-	print("Job:", job_id)
-	print("prev:", prevHash)
-	print("coin1:", coinb1)
-	print("coin2:", coinb2)
-	print("merkle:", merkle_branch)
-	print("ver:", version)
-	print("n:", nbits)
-	print("n:", ntime)
+	
+	# print("Job:", job_id)
+	# print("prev:", prevHash)
+	# print("coin1:", coinb1)
+	# print("coin2:", coinb2)
+	# print("merkle:", merkle_branch)
+	# print("ver:", version)
+	# print("n:", nbits)
+	# print("n:", ntime)
+	
 	# while True:
 	# 	# t.check_self_shutdown()
 	# 	# if t.exit:
