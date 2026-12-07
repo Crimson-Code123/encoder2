@@ -41,6 +41,10 @@ import (
 
 /* Util functions */
 
+func hashToInt(h string) (uint64, error) {
+	return strconv.ParseUint(h, 16, 64)
+}
+
 func assertOutput() bool {
 	return false
 }

@@ -6,8 +6,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math/rand"
 	"net"
 	"net/http"
+	"reflect"
 	"strconv"
 	"strings"
 	"time"
@@ -25,15 +27,17 @@ var (
 )
 
 var (
-	job_id        string
-	prevHash      string
-	coinb1        string
-	coinb2        string
-	merkle_branch []string
-	version       string
-	nbits         string
-	ntime         string
-	clean_jobs    bool
+	job_id          string
+	prevHash        string
+	coinb1          string
+	coinb2          string
+	merkle_branch   []string
+	version         string
+	nbits           string
+	ntime           string
+	clean_jobs      bool
+	extranonce1     string
+	extranonce2Size int
 )
 
 const (
@@ -86,16 +90,30 @@ func parseJSON(m map[string]any) {
 	for k, v := range m {
 		fmt.Println(k, v)
 		if k == "result" {
-			// x := []string(v.([]string))
-			fmt.Println(v)
-			a, _ := v.(string)
-			fmt.Println(strings.Split(a, " "))
-
+			i := m[k]
+			z := reflect.ValueOf(i)
+			v1, v2, v3 := z.Index(0), z.Index(1), z.Index(2)
+			fmt.Println(z.Len(), v1, v2, v3)
+			x := v2.Interface().(string)
+			y := v3.Interface().(float64)
+			extranonce1 = x
+			extranonce2Size = int(y)
+			fmt.Println(extranonce1, extranonce2Size)
+			fmt.Println(z)
 		}
 	}
 }
 
 func startMining() {
+	setupRoot()
+}
+
+func setupRoot() {
+	// target :=
+	randInt := rand.Uint32()
+	hex := strconv.FormatInt(int64(randInt), 16)
+	fmt.Println(strconv.ParseInt("1701f0a3", 16, 32))
+	fmt.Println(hex)
 
 }
 
@@ -103,12 +121,14 @@ func listener() {
 	poolConnect()
 	newReadWriter(tcpConn)
 	//https://go.dev/blog/strings
-
-	miningSubscribe(sock, "")
+	miningSubscribe()
 	result := readJSON()
 	_ = result
+	fmt.Println(result, len(result))
+	parseJSON(result)
+	return
 	// parseJSON(result)
-	
+	startMining()
 	// fmt.Println(result)
 	// fmt.Println(readJSON())
 	miningAuthorize(address, "password")
@@ -125,15 +145,15 @@ func listener() {
 		case "mining.set_difficulty":
 			// fmt.Println(m)
 		default:
-			fmt.Println(m)
+			// fmt.Println(m)
 		}
-		
+
 	}
 }
 
 /* Send */
 
-func miningSubscribe(w io.ReadWriter, param string) {
+func miningSubscribe() {
 	init := "{\"id\": 1, \"method\": \"mining.subscribe\", \"params\": []}\x0a"
 	writeString(init)
 	// req := map[string]interface{}{"id": 1, "method": "mining.subscribe", "params": []string{""}}
@@ -181,7 +201,7 @@ func poolConnect() {
 }
 
 func newReadWriter(c net.Conn) {
-	sock = bufio.NewReadWriter(bufio.NewReader(conn), bufio.NewWriter(conn))
+	sock = bufio.NewReadWriter(bufio.NewReader(c), bufio.NewWriter(c))
 	scanner = bufio.NewScanner(sock.Reader)
 }
 
@@ -194,6 +214,16 @@ func writeData(data []byte) {
 	sock.Writer.Flush()
 }
 
+type Resp struct {
+	Error  error `json:"error"`
+	ID     int   `json:"id"`
+	Result struct {
+		sub   []string
+		nonce string
+		size  int
+	} `json:"result"`
+}
+
 func readJSON() map[string]any {
 	resp := map[string]any{}
 	rec, _, _ := sock.Reader.ReadLine()
@@ -204,12 +234,19 @@ func readJSON() map[string]any {
 }
 
 func updateParams(j map[string]any) {
-	// job_id = j["params"]
+	x := j["params"]
+	fmt.Println("params->", x)
 	for k, v := range j {
 		fmt.Println(k, v)
-		if k == "result" {
+		fmt.Println("V: ", j[k])
+		fmt.Println(reflect.TypeOf(j[k]))
 
-		}
+		// switch j[k].(type) {
+		// case []interface{}:
+		// case string:
+		// default:
+		// 	fmt.Println("Default:")
+		// }
 	}
 }
 
@@ -239,113 +276,6 @@ type Height struct {
 }
 
 /*
-def get_current_block_height():
-	# returns the current network height
-	r = requests.get('https://blockchain.info/latestblock')
-	return int(r.json()['height'])
-
-
-def bitcoin_miner(t , restarted = False):
-
-	target = (ctx.nbits[2:] + '00' * (int(ctx.nbits[:2], 16) - 3)).zfill(64)
-	randInt = random.randint(0, 2**32-1)
-	extranonce2 = hex(randInt)[2:].zfill(2 * ctx.extranonce2_size)
-
-	coinbase = ctx.coinb1 + ctx.extranonce1 + extranonce2 + ctx.coinb2
-	coinbase_hash_bin = hashlib.sha256(hashlib.sha256(binascii.unhexlify(coinbase)).digest()).digest()
-	merkle_root = coinbase_hash_bin
-	for h in ctx.merkle_branch:
-		merkle_root = hashlib.sha256(hashlib.sha256(merkle_root + binascii.unhexlify(h)).digest()).digest()
-	merkle_root = binascii.hexlify(merkle_root).decode()
-	merkle_root = ''.join([merkle_root[i] + merkle_root[i + 1] for i in range(0 , len(merkle_root) , 2)][: :-1])
-	work_on = get_current_block_height()
-	ctx.nHeightDiff[work_on + 1] = 0
-	_diff = int("00000000FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF" , 16)
-
-	print(Fore.MAGENTA, '[', timer(), ']', Fore.YELLOW, '[*] Working to solve block with ', Fore.RED, 'height {}'.format(work_on + 1))
-	while True:
-		t.check_self_shutdown()
-		if t.exit:
-			break
-		if ctx.prevhash != ctx.updatedPrevHash:
-			logg('[*] New block {} detected on network '.format(ctx.prevhash))
-			print(Fore.YELLOW, '[', timer(), ']', Fore.MAGENTA, '[*] New block {} detected on', Fore.BLUE, ' network '.format(ctx.prevhash))
-			logg('[*] Best difficulty will trying to solve block {} was {}'.format(work_on + 1 , ctx.nHeightDiff[work_on + 1]))
-			print(Fore.MAGENTA, '[', timer(), ']', Fore.GREEN, '[*] Best difficulty will trying to solve block', Fore.WHITE, '{}', Fore.BLUE, 'was {}'.format(work_on + 1, ctx.nHeightDiff[work_on + 1]))
-			ctx.updatedPrevHash = ctx.prevhash
-			bitcoin_miner(t , restarted = True)
-			print(Back.YELLOW , Fore.MAGENTA , '[' , timer() , ']' , Fore.BLUE , 'Bitcoin Miner Restart Now...' , Style.RESET_ALL)
-			continue
-
-		nonce = hex(random.randint(0 , 2 ** 32 - 1))[2 :].zfill(8)  # nNonce   #hex(int(nonce,16)+1)[2:]
-		blockheader = ctx.version + ctx.prevhash + merkle_root + ctx.ntime + ctx.nbits + nonce + '000000800000000000000000000000000000000000000000000000000000000000000000000000000000000080020000'
-		hash = hashlib.sha256(hashlib.sha256(binascii.unhexlify(blockheader)).digest()).digest()
-
-		hash = binascii.hexlify(hash).decode()
-		if hash.startswith('0000000'):
-			logg('[*] New hash: {} for block {}'.format(hash , work_on + 1))
-			# print(Fore.MAGENTA, '[', timer() , ']', Fore.YELLOW, '[*] New hash:', Fore.WHITE, '{} for block', Fore.WHITE, {}'.format(hash , work_on + 1)
-			print(Fore.MAGENTA, '[', timer(), ']', Fore.BLUE, 'Hash:', str(hash))
-		this_hash = int(hash , 16)
-		difficulty = _diff / this_hash
-		if ctx.nHeightDiff[work_on + 1] < difficulty:
-			ctx.nHeightDiff[work_on + 1] = difficulty
-		if hash < target:
-			logg('[*] Block {} solved.'.format(work_on + 1))
-			print(Fore.MAGENTA , '[' , timer() , ']' , Fore.YELLOW , '[*] Block {} solved.'.format(work_on + 1))
-			logg('[*] Block hash: {}'.format(hash))
-			print(Fore.YELLOW)
-			print(Fore.MAGENTA , '[' , timer() , ']' , Fore.YELLOW , '[*] Block hash: {}'.format(hash))
-			logg('[*] Blockheader: {}'.format(blockheader))
-			print(Fore.YELLOW , '[*] Blockheader: {}'.format(blockheader))
-			payload = bytes('{"params": ["'+address+'","'+ctx.job_id+'","'+ctx.extranonce2+'","'+ctx.ntime+'","'+nonce+'"],"id":1,"method":"mining.submit"}\n','utf-8')
-			logg('[*] Payload:{}'.format(payload))
-			print(Fore.MAGENTA, '[' , timer() , ']' , Fore.BLUE , '[*] Payload:' , Fore.GREEN , ' {}'.format(payload))
-			sock.sendall(payload)
-			ret = sock.recv(1024)
-			logg('[*] Pool response: {}'.format(ret))
-			print(Fore.MAGENTA, '[', timer(), ']', Fore.GREEN, '[*] Pool Response:', Fore.CYAN, '{}'.format(ret))
-			return True
-
-
-def block_listener(t):
-	lines = sock.recv(1024).decode().split('\n')
-	response = json.loads(lines[0])
-	print(response)
-	ctx.sub_details, ctx.extranonce1, ctx.extranonce2_size = response['result']
-	print(ctx.sub_details, ctx.extranonce1, ctx.extranonce2_size)
-	sock.sendall(b'{"params": ["' + address.encode() + b'", "password"], "id": 2, "method": "mining.authorize"}\n')
-	response = b''
-	while response.count(b'\n') < 4 and not (b'mining.notify' in response):
-		response += sock.recv(1024)
-		print(response)
-	responses = [json.loads(res) for res in response.decode().split('\n') if len(res.strip()) > 0 and 'mining.notify' in res]
-	print(responses)
-	ctx.job_id , ctx.prevhash , ctx.coinb1 , ctx.coinb2 , ctx.merkle_branch , ctx.version , ctx.nbits , ctx.ntime , ctx.clean_jobs = responses[0]['params']
-	ctx.updatedPrevHash = ctx.prevhash
-	while True:
-		t.check_self_shutdown()
-		if t.exit:
-			break
-		response = b''
-		while response.count(b'\n') < 4 and not (b'mining.notify' in response) : response += sock.recv(1024)
-		responses = [json.loads(res) for res in response.decode().split('\n') if len(res.strip()) > 0 and 'mining.notify' in res]
-		if responses[0]['params'][1] != ctx.prevhash:
-			ctx.job_id , ctx.prevhash , ctx.coinb1 , ctx.coinb2 , ctx.merkle_branch , ctx.version , ctx.nbits , ctx.ntime , ctx.clean_jobs = responses[0]['params']
-
-
-
-sock.sendall(b'{"id": 1, "method": "mining.subscribe", "params": []}\n')
-
-
-{'result': [[['mining.notify', '693da59c']], '1a5a3d69', 8], 'id': 1, 'error': None}
-[['mining.notify', '693da59c']] 1a5a3d69 8
 b'{"result":false,"error":"Empty workername parameter","id":2}\n'
-
-sock.sendall(b'{"params": ["' + address.encode() + b'", "password"], "id": 2, "method": "mining.authorize"}\n')
-
-
-
-
 
 */

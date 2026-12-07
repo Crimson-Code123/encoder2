@@ -86,8 +86,6 @@ type Hgraph struct {
 	X []clauses
 	Y map[clause_id][]appearances_int
 	Z [][]int //
-
-	:
 }
 
 */

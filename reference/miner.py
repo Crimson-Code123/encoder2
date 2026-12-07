@@ -64,12 +64,10 @@ def bitcoin_miner(t , restarted = False):
 		print(Fore.MAGENTA , '[' , timer() , ']' , Fore.YELLOW , 'Programmer = Mmdrza.Com')
 		print(Fore.MAGENTA , '[' , timer() , ']' , Fore.BLUE , '[*] Bitcoin Miner Restarted')
 		time.sleep(5)
-	
 	target = (nbits[2:] + '00' * (int(nbits[:2], 16) - 3)).zfill(64)
 	randInt = random.randint(0, 2**32-1)
 	extranonce2 = hex(randInt)[2:].zfill(2 * extranonce2_size)
 	# print(extranonce2)
-	
 	coinbase = coinb1 + extranonce1 + extranonce2 + coinb2
 	coinbase_hash_bin = hashlib.sha256(hashlib.sha256(binascii.unhexlify(coinbase)).digest()).digest()
 	merkle_root = coinbase_hash_bin
@@ -103,7 +101,7 @@ def bitcoin_miner(t , restarted = False):
 		# print(blockheader)
 		# send_data(blockheader)
 		hash = hashlib.sha256(hashlib.sha256(binascii.unhexlify(blockheader)).digest()).digest()
-	
+		
 		hash = binascii.hexlify(hash).decode()
 		# print("Hash:", hash)
 		# if hash.startswith('0000000000000000000'):
