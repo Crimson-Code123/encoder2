@@ -41,12 +41,49 @@ import (
 
 /* Util functions */
 
+func unhexlify(str string) []byte {
+	res := make([]byte, 0)
+	for i := 0; i < len(str); i += 2 {
+		x, _ := strconv.ParseInt(str[i:i+2], 16, 32)
+		res = append(res, byte(x))
+	}
+	return res
+}
+
+func zfill(s string, padding int) string {
+	return fmt.Sprintf("%0d%s", padding, s)
+}
+
 func hashToInt(h string) (uint64, error) {
 	return strconv.ParseUint(h, 16, 64)
 }
 
+func getTarget() int {
+	//00000000000000000001f0a30000000000000000000000000000000000000000
+	//nbits[:2]
+	f, _ := strconv.ParseInt("00000000000000000001f0a30000000000000000000000000000000000000000", 16, 32)
+	return int(f)
+}
+
+func genExtraNonce2() string {
+	x := "00000000"
+	return x + newNonce()
+}
+
+func newNonce() string {
+	// mining_nonce = hex(random.randint(0 , 2 ** 32 - 1))[2 :].zfill(8)
+	// extranonce2 = hex(randInt)[2:].zfill(2 * extranonce2_size)
+	// 5125c068
+	// return strconv.FormatInt(int64(randInt()), 16)[2:]
+	return strconv.FormatInt(int64(randInt()), 16)
+}
+
 func assertOutput() bool {
 	return false
+}
+
+func doubleSha256(data string) string {
+	return sha256sum(sha256sum(data))
 }
 
 func sha256sum(data string) string {
@@ -240,6 +277,10 @@ func reverse(a []int) []int {
 
 func itoa(i int) string {
 	return strconv.Itoa(i)
+}
+
+func randInt() uint {
+	return uint(rand.Uint32())
 }
 
 func random() int {

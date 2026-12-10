@@ -41,7 +41,7 @@ pool = ('solo.ckpool.org' , 3333)
 server = ("127.0.0.1", 5656)
 address = 'bc1qn9cyt4w4c3u4c6thm37qdmw8z2ashtgxteakqp'
 
-print(Back.BLUE , Fore.WHITE , 'WALLET:' , Fore.BLACK , str(address) , Style.RESET_ALL)
+# print(Back.BLUE , Fore.WHITE , 'WALLET:' , Fore.BLACK , str(address) , Style.RESET_ALL)
 
 def handler(signal_received , frame):
 	ctx.fShutdown = True
@@ -57,30 +57,57 @@ def get_current_block_height():
 	r = requests.get('https://blockchain.info/latestblock')
 	return int(r.json()['height'])
 
+def rand_int():
+	return hex(random.randint(0 , 2 ** 32 - 1))
+
 def bitcoin_miner(t , restarted = False):
 	global nHeightDiff
-	if restarted:
-		logg('\n[*] Bitcoin Miner restarted')
-		print(Fore.MAGENTA , '[' , timer() , ']' , Fore.YELLOW , 'Programmer = Mmdrza.Com')
-		print(Fore.MAGENTA , '[' , timer() , ']' , Fore.BLUE , '[*] Bitcoin Miner Restarted')
-		time.sleep(5)
+
 	target = (nbits[2:] + '00' * (int(nbits[:2], 16) - 3)).zfill(64)
 	randInt = random.randint(0, 2**32-1)
 	extranonce2 = hex(randInt)[2:].zfill(2 * extranonce2_size)
-	# print(extranonce2)
+
+	print("nbits: {0}: {1}".format(nbits, nbits[2:]))
+
+	# 1701f0a3
+	# 20 
+	print("{0}".format(nbits))
+	f = int(nbits[:2], 16) - 3
+	print("{0} ".format(f))
+
+	# nbits 1701f0a3
+	# Target: 00000000000000000001f0a30000000000000000000000000000000000000000 | 
+	# Extranonce2: 00000000045ffda8 |
+	# 			   00000000ebdb2d06 
+	#   		   0000000057ec110a
+	# Coinbase: 01000000010000000000000000000000000000000000000000000000000000000000000000ffffffff3703ecf00e000443f9166b04d6ac99030ccac2656c00000000045ffda80a636b706f6f6c1375772f736f6c6f2e636b706f6f6c2e6f72672ffffffffe030763b41200000000160014997045d5d5c4795c6977dc7c06edc712bb0bad06e0b861000000000016001451ed61d2f6aa260cc72cdf743e4e436a82c010270000000000000000266a24aa21a9ed1ed3fb71a9c53c12f6df0435e90995101dd520e84ec862b8a53b91f1231d668eebf00e00 | 
+	# Merkle: 4e98b94eb87e426bb868e212e2f4742d4099771f36e1a14c562db3b8fac070b7 | 
+	# Nonce: 7aa56eff | 
+	# Blockheader: 20000000423e8aa71df6c073ac3d1d407d6ca8a6fb5d73c0000083e500000000000000004e98b94eb87e426bb868e212e2f4742d4099771f36e1a14c562db3b8fac070b76b16f9431701f0a37aa56eff000000800000000000000000000000000000000000000000000000000000000000000000000000000000000080020000
+
+	print(extranonce2)
 	coinbase = coinb1 + extranonce1 + extranonce2 + coinb2
+	coinbasehex = binascii.unhexlify(coinbase)
+	print("coinbase: {0} || hex: {1}".format(coinbase, coinbasehex))
+	
 	coinbase_hash_bin = hashlib.sha256(hashlib.sha256(binascii.unhexlify(coinbase)).digest()).digest()
+	
+	cbhexhash = binascii.hexlify(coinbase_hash_bin).decode()
+	
 	merkle_root = coinbase_hash_bin
+	print("coinbase: {0} | cbhash: {1}".format(coinbase, cbhexhash))
 	for h in merkle_branch:
+		print("h: {0} | root: {1}".format(h, merkle_root))
+		print("{0}".format( binascii.unhexlify(h)))
 		merkle_root = hashlib.sha256(hashlib.sha256(merkle_root + binascii.unhexlify(h)).digest()).digest()
 	merkle_root = binascii.hexlify(merkle_root).decode()
 	merkle_root = ''.join([merkle_root[i] + merkle_root[i + 1] for i in range(0 , len(merkle_root) , 2)][: :-1])
 	work_on = get_current_block_height()
 
-	nonce = hex(random.randint(0 , 2 ** 32 - 1))[2 :].zfill(8)
+	nonce = rand_int()[2:].zfill(8)
 	blockheader = version + prevHash + merkle_root + ntime + nbits + nonce + '000000800000000000000000000000000000000000000000000000000000000000000000000000000000000080020000'
 
-	print("Target: {0} | Extranonce2: {1} | Coinbase: {2} | Merkle: {3} | Nonce: {4} | Blockheader: {5}".format(target, extranonce2, coinbase, merkle_root, nonce, blockheader))
+	# print("Target: {0} | Extranonce2: {1} | Coinbase: {2} | Merkle: {3} | Nonce: {4} | Blockheader: {5}".format(target, extranonce2, coinbase, merkle_root, nonce, blockheader))
 
 	# nHeightDiff[work_on + 1] = 0
 	#000000000000000000013f3344a94d3383c4b97f92d51dd283514a58a035b21f
@@ -101,11 +128,12 @@ def bitcoin_miner(t , restarted = False):
 		# 	bitcoin_miner(t , restarted = True)
 		# 	print(Back.YELLOW , Fore.MAGENTA , '[' , timer() , ']' , Fore.BLUE , 'Bitcoin Miner Restart Now...' , Style.RESET_ALL)
 		# 	continue
-	
-		nonce = hex(random.randint(0 , 2 ** 32 - 1))[2 :].zfill(8)  # nNonce   #hex(int(nonce,16)+1)[2:]
-		# print("Nonce: {0}".format(nonce))
+		nonce_0 = rand_int()
+		nonce =  nonce_0[2:].zfill(8)  # nNonce   #hex(int(nonce,16)+1)[2:]
+		# Nonce: 870369ba | Partial 0x870369ba
+		# print("Nonce: {0} | Partial {1}".format(nonce, nonce_0))
 		blockheader = version + prevHash + merkle_root + ntime + nbits + nonce + '000000800000000000000000000000000000000000000000000000000000000000000000000000000000000080020000'
-		# print("Blockheader: {0}".format(blockheader))
+		# print("Blockheader: {0} | Unhex: {1}".format(blockheader, binascii.unhexlify(blockheader)))
 		# print(blockheader)
 		# send_data(blockheader)
 		hash = hashlib.sha256(hashlib.sha256(binascii.unhexlify(blockheader)).digest()).digest()
@@ -147,21 +175,21 @@ def block_listener(t):
 	sock.sendall(b'{"id": 1, "method": "mining.subscribe", "params": []}\n')
 	lines = sock.recv(1024).decode().split('\n')
 	response = json.loads(lines[0])
-	print(response)
+	# print(response)
 	# ctx.sub_details, extranonce1, ctx.extranonce2_size = response['result']
 	extranonce1 = response['result'][1]
 	extranonce2_size = response['result'][2]
-	print("Extranonce1:", extranonce1)
+	# print("Extranonce1:", extranonce1)
 	# 
 	sock.sendall(b'{"params": ["' + address.encode() + b'", "password"], "id": 2, "method": "mining.authorize"}\n')
 	response = b''
 	while response.count(b'\n') < 4 and not (b'mining.notify' in response):
 		response += sock.recv(1024)
-		print("Response: ", response)
+		# print("Response: ", response)
 	responses = [json.loads(res) for res in response.decode().split('\n') if len(res.strip()) > 0 and 'mining.notify' in res]
-	print("Responses: ", responses)
-	print("Responses:[0]", responses[0])
-	print("Responses:[0]param", responses[0]["params"])
+	# print("Responses: ", responses)
+	# print("Responses:[0]", responses[0])
+	# print("Responses:[0]param", responses[0]["params"])
 	job_id = responses[0]["params"][0]
 	prevHash = responses[0]["params"][1]
 	coinb1 = responses[0]["params"][2]
@@ -215,6 +243,16 @@ def check_for_shutdown(t):
 		if n != -1 :
 			ctx.listfThreadRunning[n] = False
 			t.exit = True
+
+def double(data):
+	# return (hashlib.sha256(hashlib.sha256(data.encode("ascii")).digest()).digest())
+	return binascii.hexlify(hashlib.sha256(hashlib.sha256(data).digest()).digest()).decode()
+
+def hexl(data):
+	return binascii.hexlify(data)
+
+def unhex(data):
+	return binascii.unhexlify(data)
 
 def send_data(d):
 	sock = socket.socket(socket.AF_INET , socket.SOCK_STREAM)
@@ -303,5 +341,6 @@ class NewSubscribeThread(ExitedThread):
 
 if __name__ == '__main__':
 	signal(SIGINT , handler)
+	print(double(b"123"))
 	block_listener(None)
 	StartMining()

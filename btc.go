@@ -26,6 +26,8 @@ var (
 )
 
 var (
+	blockHeight int
+
 	job_id          string
 	prevHash        string
 	coinb1          string
@@ -37,6 +39,7 @@ var (
 	clean_jobs      bool
 	setDifficulty   int
 	extranonce1     string
+	extranonce2     string
 	extranonce2Size int
 )
 
@@ -106,16 +109,42 @@ func parseJSON(m map[string]any) {
 }
 
 func startMining() {
-	setupRoot()
+	time.Sleep(time.Second * 5)
+	target := getTarget()
+	blockHeight = getHeight()
+	extranonce2 = genExtraNonce2()
+	var miningNonce string
+	merkleRoot := setupRoot()
+	var hash string
+	var blockheader string
+	for {
+		miningNonce = newNonce()
+		blockheader = version + prevHash + merkleRoot + ntime + nbits + miningNonce + "000000800000000000000000000000000000000000000000000000000000000000000000000000000000000080020000"
+		hash = doubleSha256(blockheader)
+		if strings.HasPrefix(hash, "00000000") {
+			fmt.Println("Found hash in range:", hash)
+		}
+		hashInt, _ := strconv.ParseUint(hash, 16, 64)
+		if hashInt < uint64(target) {
+			miningSubmit(address, job_id, extranonce2, ntime, miningNonce)
+		}
+	}
 }
 
-func setupRoot() {
+/* Calculate merkle root */
+func setupRoot() string {
 	// target :=
 	// randInt := rand.Uint32()
 	// hex := strconv.FormatInt(int64(randInt), 16)
 	// fmt.Println(strconv.ParseInt("1701f0a3", 16, 32))
 	// fmt.Println(hex)
-
+	coinbase := coinb1 + extranonce1 + extranonce2 + coinb2
+	_ = coinbase
+	var merkleRoot string
+	for i := 0; i < len(merkle_branch); i++ {
+		merkleRoot = doubleSha256(merkleRoot + merkle_branch[i])
+	}
+	return merkleRoot
 }
 
 /*  */
@@ -127,14 +156,13 @@ func listener() {
 	result := readJSON()
 	// fmt.Println(result, len(result))
 	parseJSON(result)
-	startMining()
 	miningAuthorize(address, "password")
 	go listenerLoop()
-	for {
-		time.Sleep(time.Second * 5)
-		miningSubmit(address, job_id, "00000000045ffda8", ntime, "7aa56eff")
-		
-	}
+	startMining()
+	// for {
+	// 	time.Sleep(time.Second * 5)
+	// 	// miningSubmit(address, job_id, genExtraNonce2(), ntime, newNonce())
+	// }
 }
 
 func listenerLoop() {
@@ -243,6 +271,10 @@ func miningSubmit(address string, job_id string, extranonce2 string, ntime strin
 	id := 1
 	init := fmt.Sprintf(`{"params": ["%s", "%s", "%s", "%s", "%s"], "id": %d, "method": "mining.submit"}`, address, job_id, extranonce2, ntime, nonce, id) + "\x0a"
 	writeString(init)
+	/* Responses
+	[23 Above target
+
+	*/
 }
 
 /* Receive */
@@ -334,18 +366,18 @@ type Height struct {
 /*
 b'{"result":false,"error":"Empty workername parameter","id":2}\n'
 
-Target: 00000000000000000001f0a30000000000000000000000000000000000000000 | 
-Extranonce2: 00000000045ffda8 | 
-Coinbase: 01000000010000000000000000000000000000000000000000000000000000000000000000ffffffff3703ecf00e000443f9166b04d6ac99030ccac2656c00000000045ffda80a636b706f6f6c1375772f736f6c6f2e636b706f6f6c2e6f72672ffffffffe030763b41200000000160014997045d5d5c4795c6977dc7c06edc712bb0bad06e0b861000000000016001451ed61d2f6aa260cc72cdf743e4e436a82c010270000000000000000266a24aa21a9ed1ed3fb71a9c53c12f6df0435e90995101dd520e84ec862b8a53b91f1231d668eebf00e00 | 
-Merkle: 4e98b94eb87e426bb868e212e2f4742d4099771f36e1a14c562db3b8fac070b7 | 
-Nonce: 7aa56eff | 
+Target: 00000000000000000001f0a30000000000000000000000000000000000000000 |
+Extranonce2: 00000000045ffda8 |
+Coinbase: 01000000010000000000000000000000000000000000000000000000000000000000000000ffffffff3703ecf00e000443f9166b04d6ac99030ccac2656c00000000045ffda80a636b706f6f6c1375772f736f6c6f2e636b706f6f6c2e6f72672ffffffffe030763b41200000000160014997045d5d5c4795c6977dc7c06edc712bb0bad06e0b861000000000016001451ed61d2f6aa260cc72cdf743e4e436a82c010270000000000000000266a24aa21a9ed1ed3fb71a9c53c12f6df0435e90995101dd520e84ec862b8a53b91f1231d668eebf00e00 |
+Merkle: 4e98b94eb87e426bb868e212e2f4742d4099771f36e1a14c562db3b8fac070b7 |
+Nonce: 7aa56eff |
 Blockheader: 20000000423e8aa71df6c073ac3d1d407d6ca8a6fb5d73c0000083e500000000000000004e98b94eb87e426bb868e212e2f4742d4099771f36e1a14c562db3b8fac070b76b16f9431701f0a37aa56eff000000800000000000000000000000000000000000000000000000000000000000000000000000000000000080020000
 
-Target: 00000000000000000001f0a30000000000000000000000000000000000000000 | 
-Extranonce2: 00000000baebca4a | 
-Coinbase: 01000000010000000000000000000000000000000000000000000000000000000000000000ffffffff3703ecf00e000461f9166b04f6708b030cdeca656c00000000baebca4a0a636b706f6f6c1375772f736f6c6f2e636b706f6f6c2e6f72672ffffffffe037d0fb61200000000160014997045d5d5c4795c6977dc7c06edc712bb0bad069fc161000000000016001451ed61d2f6aa260cc72cdf743e4e436a82c010270000000000000000266a24aa21a9ed628883d1316603b0a65bd774bc2ba9aecce071596b4de12f932c936759e71133ebf00e00 | 
-Merkle: 85f79973b32218cd187a945949cf520d179c86f8a2c34b7e5a24ab03fcd43eed | 
-Nonce: 5125c068 | 
+Target: 00000000000000000001f0a30000000000000000000000000000000000000000 |
+Extranonce2: 00000000baebca4a |
+Coinbase: 01000000010000000000000000000000000000000000000000000000000000000000000000ffffffff3703ecf00e000461f9166b04f6708b030cdeca656c00000000baebca4a0a636b706f6f6c1375772f736f6c6f2e636b706f6f6c2e6f72672ffffffffe037d0fb61200000000160014997045d5d5c4795c6977dc7c06edc712bb0bad069fc161000000000016001451ed61d2f6aa260cc72cdf743e4e436a82c010270000000000000000266a24aa21a9ed628883d1316603b0a65bd774bc2ba9aecce071596b4de12f932c936759e71133ebf00e00 |
+Merkle: 85f79973b32218cd187a945949cf520d179c86f8a2c34b7e5a24ab03fcd43eed |
+Nonce: 5125c068 |
 Blockheader: 20000000423e8aa71df6c073ac3d1d407d6ca8a6fb5d73c0000083e5000000000000000085f79973b32218cd187a945949cf520d179c86f8a2c34b7e5a24ab03fcd43eed6b16f9611701f0a35125c068000000800000000000000000000000000000000000000000000000000000000000000000000000000000000080020000
 
 
